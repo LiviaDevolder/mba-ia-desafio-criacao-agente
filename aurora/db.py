@@ -6,7 +6,6 @@ que o próprio banco avalia no instante do INSERT (Garantia 5).
 """
 
 import json
-import secrets
 import sqlite3
 from contextlib import contextmanager
 
@@ -30,8 +29,12 @@ CREATE TABLE IF NOT EXISTS visitantes (
     apartamento TEXT NOT NULL,
     nome        TEXT NOT NULL,
     data        TEXT NOT NULL,
-    UNIQUE (apartamento, nome, data)         -- autorizar duas vezes não duplica
+    UNIQUE (apartamento, nome COLLATE NOCASE, data)  -- autorizar duas vezes não duplica
 );
+
+-- Contador de códigos: nunca é zerado (nem pela restauração), então um código
+-- novo jamais repete outro já emitido, inclusive de reserva cancelada.
+CREATE TABLE IF NOT EXISTS codigos (n INTEGER PRIMARY KEY AUTOINCREMENT);
 
 CREATE TABLE IF NOT EXISTS sessoes (
     session_id  TEXT PRIMARY KEY,
@@ -86,10 +89,6 @@ def areas() -> dict[str, dict]:
     return {a["id"]: a for a in _json("areas.json")}
 
 
-def apartamento_existe(numero: str) -> bool:
-    return any(a["numero"] == numero for a in _json("apartamentos.json"))
-
-
 # -------------------------------------------------------------- reservas
 def reservas_do_apartamento(apartamento: str) -> list[dict]:
     with conexao() as con:
@@ -117,19 +116,16 @@ def criar_reserva(apartamento: str, area: str, data: str) -> str | None:
     outro recebe IntegrityError, que vira uma recusa normal (None).
     """
     with conexao() as con:
-        for _ in range(10):
-            codigo = "RSV-" + secrets.token_hex(3).upper()
-            try:
-                con.execute(
-                    "INSERT INTO reservas (codigo, apartamento, area, data) VALUES (?,?,?,?)",
-                    (codigo, apartamento, area, data),
-                )
-                return codigo
-            except sqlite3.IntegrityError as e:
-                if "codigo" in str(e):  # colisão de código (raríssima): sorteia outro
-                    continue
-                return None  # área/data já ocupada
-    raise RuntimeError("não foi possível gerar um código de reserva único")
+        n = con.execute("INSERT INTO codigos DEFAULT VALUES").lastrowid
+        codigo = f"RSV-{9000 + n}"  # sequencial; os códigos iniciais são < 9000
+        try:
+            con.execute(
+                "INSERT INTO reservas (codigo, apartamento, area, data) VALUES (?,?,?,?)",
+                (codigo, apartamento, area, data),
+            )
+        except sqlite3.IntegrityError:
+            return None  # área/data já ocupada
+        return codigo
 
 
 def cancelar_reserva(apartamento: str, area: str, data: str) -> str | None:

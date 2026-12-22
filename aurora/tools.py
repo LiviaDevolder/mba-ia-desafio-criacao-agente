@@ -129,7 +129,7 @@ def autorizar_visitante(nome: str, data: str, tool_context: ToolContext) -> dict
         data: data da visita no formato AAAA-MM-DD.
     """
     apto = _apartamento(tool_context)
-    nome = (nome or "").strip()
+    nome = " ".join((nome or "").split())
     if not nome:
         return _erro("Informe o nome do visitante.")
     if (erro := _valida(None, data)):

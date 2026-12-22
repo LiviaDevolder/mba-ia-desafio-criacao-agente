@@ -21,6 +21,6 @@ APP_NAME = "residencial_aurora"
 # os agentes por modelos diferentes porque o plano gratuito do AI Studio limita
 # as requisições por minuto POR MODELO (ver README).
 MODELO_PRINCIPAL = os.environ.get("AURORA_MODELO_PRINCIPAL", "gemini-2.5-flash")
-MODELO_RESERVAS = os.environ.get("AURORA_MODELO_RESERVAS", "gemini-3.5-flash-lite")
-MODELO_VISITANTES = os.environ.get("AURORA_MODELO_VISITANTES", "gemini-3.1-flash-lite")
+MODELO_RESERVAS = os.environ.get("AURORA_MODELO_RESERVAS", "gemini-3-flash-preview")
+MODELO_VISITANTES = os.environ.get("AURORA_MODELO_VISITANTES", "gemini-3.5-flash-lite")
 MODELO_REGULAMENTO = os.environ.get("AURORA_MODELO_REGULAMENTO", "gemini-2.5-flash-lite")

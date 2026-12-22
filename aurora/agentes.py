@@ -29,7 +29,7 @@ def gemini(nome: str) -> Gemini:
     return Gemini(
         model=nome,
         retry_options=types.HttpRetryOptions(
-            attempts=6, initial_delay=5.0, max_delay=65.0, exp_base=2.0,
+            attempts=4, initial_delay=3.0, max_delay=30.0, exp_base=2.0,
             http_status_codes=[429, 500, 503],
         ),
     )

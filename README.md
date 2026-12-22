@@ -68,7 +68,7 @@ Seguem o contrato do enunciado: `POST /sessoes`, `POST /sessoes/{id}/mensagens`,
 - Sessões e eventos: `SqliteSessionService` em `var/sessoes.sqlite` (`aurora/api.py`, topo).
 - Reservas e visitantes: `var/condominio.sqlite` (`aurora/db.py`). A subida da API (`lifespan`) só cria tabelas se faltarem (`db.iniciar`), nunca apaga.
 - O vínculo sessão → apartamento (`tabela sessoes`) e as confirmações pendentes também são lidos do disco.
-- Códigos de reserva: sorteados e gravados com `PRIMARY KEY`; reservas canceladas continuam na tabela com `status='cancelada'`, então o código nunca volta a ser usado (`criar_reserva` em `aurora/db.py`).
+- Códigos de reserva: `RSV-9001`, `RSV-9002`... vindos de um contador `AUTOINCREMENT` (tabela `codigos`) que a restauração não zera, mais `PRIMARY KEY` em `reservas.codigo`; reservas canceladas continuam na tabela com `status='cancelada'` (`criar_reserva` em `aurora/db.py`). Os códigos iniciais são todos menores que 9000. A garantia vale enquanto `var/condominio.sqlite` existir: apagar o arquivo apaga também o contador, mas junto com todas as reservas.
 
 ### 4. O regulamento é consultado, não carregado
 
@@ -127,9 +127,11 @@ uv run python scripts/verificar_fluxo.py depois   # passos 13 e 14
 
 ## Estado da verificação
 
-Registro do que foi de fato executado (em 21/12/2026), para não superestimar:
+Registro do que foi executado, em 21 e 22/12/2026:
 
-- **Clone limpo + modelo roteirizado** (`scripts/api_modelo_roteirizado.py`): `uv sync`, restauração, subida, reinício da API e os passos 1 a 14 do `verificar_fluxo.py` passaram sem falhas. Isso valida o encanamento (roteamento entre agentes, confirmação com sessão persistida em SQLite, retomada depois do reinício, concorrência), mas **não** a qualidade do Gemini.
-- **Disputa pela reserva**: 30 threads chamando `db.criar_reserva` para a mesma área e data resultaram em 1 sucesso e 29 recusas.
-- **Gemini real**: o fluxo foi rodado várias vezes durante o desenvolvimento, mas **não obtive uma execução completa e limpa do início ao fim num mesmo dia** porque a cota gratuita (20 requisições/dia por modelo) acabou. O que passou com Gemini real: passos 3 a 10 e 12 numa mesma execução; passos 13 e 14 (reinício e disputa simultânea) em outra. O passo 11 falhou numa execução em que o especialista de visitantes (modelo "lite") listou em vez de autorizar; depois de endurecer a instrução, o pedido de liberação gerou a confirmação pendente com nome e data numa sessão nova. **Rode `scripts/verificar_fluxo.py` com uma chave com cota suficiente antes de entregar.**
-- Os modelos "lite" seguem instruções com menos fidelidade; se o roteamento ou as tools falharem, troque os modelos pelas variáveis `AURORA_MODELO_*`. As garantias não dependem disso: o que o modelo erra é a conversa, não as regras.
+- **Modelo roteirizado** (`scripts/api_modelo_roteirizado.py`, sem chamar o Gemini): `uv sync` em clone limpo, restauração, subida, reinício da API e passos 1 a 14 de `scripts/verificar_fluxo.py` sem falhas. Valida o encanamento (roteamento, confirmação com sessão persistida, retomada após reinício, concorrência), não o Gemini.
+- **Disputa pela reserva**: 30 threads em `db.criar_reserva` para a mesma área e data deram 1 sucesso e 29 recusas.
+- **Gemini real, ponta a ponta**: passos 1 a 14 do `verificar_fluxo.py` passaram numa mesma execução (com reinício da API entre o 12 e o 13) usando os modelos padrão de `aurora/config.py`: `gemini-2.5-flash` (principal), `gemini-3-flash-preview` (reservas), `gemini-3.5-flash-lite` (visitantes) e `gemini-2.5-flash-lite` (regulamento). Foi uma execução com esse conjunto; o comportamento de modelos é variável, então não há garantia estatística.
+- **Conhecido:** em uma execução anterior, com modelo "lite" no especialista de visitantes, o passo 11 falhou (listou em vez de autorizar). A instrução foi endurecida e o conjunto acima passou. Modelos que não testei ponta a ponta: qualquer outro além dos listados.
+- O plano gratuito do AI Studio limita requisições por minuto e por dia por modelo; um fluxo completo consome boa parte da cota diária de cada modelo. Se faltar cota ou um modelo estiver instável (vi 503/504 em alguns), troque os modelos pelas variáveis `AURORA_MODELO_*`. As chamadas ao modelo têm no máximo 4 tentativas (3 a 30 s entre elas).
+- As garantias não dependem do modelo; o que ele pode errar é a condução da conversa (por exemplo, não chamar uma tool), nunca as regras.
