@@ -124,3 +124,12 @@ uv run python scripts/verificar_fluxo.py depois   # passos 13 e 14
 ```
 
 `scripts/api_modelo_roteirizado.py` sobe a mesma API com um modelo falso (decide por palavras-chave), para testar roteamento, confirmação, persistência e concorrência sem gastar cota. Não avalia a qualidade do Gemini.
+
+## Estado da verificação
+
+Registro do que foi de fato executado (em 21/12/2026), para não superestimar:
+
+- **Clone limpo + modelo roteirizado** (`scripts/api_modelo_roteirizado.py`): `uv sync`, restauração, subida, reinício da API e os passos 1 a 14 do `verificar_fluxo.py` passaram sem falhas. Isso valida o encanamento (roteamento entre agentes, confirmação com sessão persistida em SQLite, retomada depois do reinício, concorrência), mas **não** a qualidade do Gemini.
+- **Disputa pela reserva**: 30 threads chamando `db.criar_reserva` para a mesma área e data resultaram em 1 sucesso e 29 recusas.
+- **Gemini real**: o fluxo foi rodado várias vezes durante o desenvolvimento, mas **não obtive uma execução completa e limpa do início ao fim num mesmo dia** porque a cota gratuita (20 requisições/dia por modelo) acabou. O que passou com Gemini real: passos 3 a 10 e 12 numa mesma execução; passos 13 e 14 (reinício e disputa simultânea) em outra. O passo 11 falhou numa execução em que o especialista de visitantes (modelo "lite") listou em vez de autorizar; depois de endurecer a instrução, o pedido de liberação gerou a confirmação pendente com nome e data numa sessão nova. **Rode `scripts/verificar_fluxo.py` com uma chave com cota suficiente antes de entregar.**
+- Os modelos "lite" seguem instruções com menos fidelidade; se o roteamento ou as tools falharem, troque os modelos pelas variáveis `AURORA_MODELO_*`. As garantias não dependem disso: o que o modelo erra é a conversa, não as regras.
